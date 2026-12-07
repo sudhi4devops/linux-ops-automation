@@ -1,0 +1,15 @@
+[Unit]
+Description=Server health check (disk, memory, load, failed units, NTP)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/ops-automation.conf
+ExecStart=/opt/ops-automation/bin/healthcheck.sh
+# Exit 1 (warning) and 2 (critical) are reported, not treated as unit failures
+SuccessExitStatus=1 2
+Nice=10
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+NoNewPrivileges=true

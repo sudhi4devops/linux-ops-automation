@@ -1,0 +1,13 @@
+[Unit]
+Description=Nightly configuration and data backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/ops-automation.conf
+ExecStart=/opt/ops-automation/bin/backup.sh
+Nice=19
+IOSchedulingClass=idle
+PrivateTmp=true
+NoNewPrivileges=true

@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bats
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
+      - name: shellcheck
+        run: shellcheck -x bin/*.sh lib/common.sh install.sh
+      - name: bats tests
+        run: bats tests/*.bats
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python tests
+        run: |
+          pip install pytest ruff
+          ruff check --select E,F,W,I,B,UP --line-length 120 bin/log-report.py tests
+          pytest -q tests
+
+  install-on-systemd:
+    name: install & run under systemd
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: sudo ./install.sh
+      - name: Verify unit files
+        run: sudo systemd-analyze verify /etc/systemd/system/ops-*.service /etc/systemd/system/ops-*.timer
+      - name: Run health check service
+        run: |
+          sudo systemctl start ops-healthcheck.service
+          sudo journalctl -u ops-healthcheck.service --no-pager | tail -20
+      - name: Run backup service and check the result
+        run: |
+          sudo systemctl start ops-backup.service
+          sudo journalctl -u ops-backup.service --no-pager | tail -20
+          sudo ls -l /backup
+          sudo sh -c 'cd /backup && sha256sum -c *.sha256'

@@ -1,0 +1,12 @@
+# /etc/ops-automation.conf — read by every script and systemd unit
+OPS_WEBHOOK_URL=""                 # Teams/Slack incoming webhook for critical alerts
+
+DISK_WARN=80
+DISK_CRIT=90
+MEM_WARN=90
+LOAD_WARN_PER_CPU=2
+
+BACKUP_SOURCES="/etc /var/www /opt/app/config"
+BACKUP_DEST=/backup
+BACKUP_RETENTION_DAYS=14
+BACKUP_AZURE_CONTAINER_URL=""      # e.g. https://stbackup.blob.core.windows.net/servers (managed identity)
