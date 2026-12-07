@@ -29,8 +29,16 @@ mkdir -p "$DEST"
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 archive="${DEST}/${NAME}-${stamp}.tar.gz"
-read -r -a src_array <<<"$SOURCES"
-src_array=("${src_array[@]#/}")   # archive relative paths; restore with: tar -xzf ARCHIVE -C /
+read -r -a requested <<<"$SOURCES"
+src_array=()
+for src in "${requested[@]}"; do
+  if [[ -e "$src" ]]; then
+    src_array+=("${src#/}")   # archive relative paths; restore with: tar -xzf ARCHIVE -C /
+  else
+    warn "skipping missing source $src"
+  fi
+done
+(( ${#src_array[@]} > 0 )) || die "none of the backup sources exist: $SOURCES"
 
 info "backing up ${SOURCES} to ${archive}"
 tar --create --gzip --file "$archive" -C / --warning=no-file-changed "${src_array[@]}" \

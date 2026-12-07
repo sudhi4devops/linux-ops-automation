@@ -41,7 +41,7 @@ jobs:
           sudo journalctl -u ops-healthcheck.service --no-pager | tail -20
       - name: Run backup service and check the result
         run: |
-          sudo systemctl start ops-backup.service
+          sudo systemctl start ops-backup.service || { sudo journalctl -u ops-backup.service --no-pager | tail -30; exit 1; }
           sudo journalctl -u ops-backup.service --no-pager | tail -20
           sudo ls -l /backup
           sudo sh -c 'cd /backup && sha256sum -c *.sha256'

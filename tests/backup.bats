@@ -37,3 +37,14 @@ setup() {
   run "$ROOT/bin/backup.sh" -s "$SRC" -d "$DEST" -r abc
   [ "$status" -ne 0 ]
 }
+
+@test "missing sources are skipped with a warning" {
+  run "$ROOT/bin/backup.sh" -s "$SRC /does/not/exist" -d "$DEST" -n unit
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skipping missing source /does/not/exist"* ]]
+}
+
+@test "fails when no source exists" {
+  run "$ROOT/bin/backup.sh" -s "/does/not/exist" -d "$DEST" -n unit
+  [ "$status" -ne 0 ]
+}
