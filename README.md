@@ -13,7 +13,7 @@ hardened **systemd timers** instead of cron. CI installs the toolkit on a real s
 | Script | What it does |
 |---|---|
 | `bin/healthcheck.sh` | Disk & inode usage, memory, load per CPU, **failed systemd units**, NTP sync. Nagios-style exit codes (0/1/2), `--json` output, Teams/Slack alert on CRITICAL |
-| `bin/backup.sh` | tar.gz backup → **sha256 checksum → integrity verification** → optional **azcopy to Azure Blob with managed identity** → retention cleanup. `flock` prevents overlapping runs |
+| `bin/backup.sh` | tar.gz backup → **sha256 checksum → integrity verification** → optional **azcopy to Azure Blob with managed identity** → retention cleanup. `flock` prevents overlapping runs. `--dry-run` (`-N`) previews sources, archive name and expired files |
 | `bin/provision-users.sh` | Creates/locks users and installs SSH keys from a CSV. **Idempotent**, input-validated, `--dry-run` mode, leavers are locked (not deleted) for audit |
 | `bin/log-report.py` | Parses `/var/log/secure` or `auth.log`: failed logins by IP and user, successful logins, **brute-force detection** (non-zero exit for automation) |
 | `lib/common.sh` | Shared logging (stderr + syslog), locking, webhook alerts, config loading |
@@ -44,6 +44,7 @@ Ad hoc:
 
 ```bash
 /opt/ops-automation/bin/healthcheck.sh --json
+sudo /opt/ops-automation/bin/backup.sh -s "/etc /var/www" -d /backup -r 14 --dry-run   # preview, writes nothing
 sudo /opt/ops-automation/bin/backup.sh -s "/etc /var/www" -d /backup -r 14
 sudo /opt/ops-automation/bin/provision-users.sh users.csv --dry-run
 sudo /opt/ops-automation/bin/log-report.py --threshold 20
@@ -52,7 +53,7 @@ sudo /opt/ops-automation/bin/log-report.py --threshold 20
 ## Testing
 
 - **shellcheck** on every script.
-- **bats** tests: backup creates, verifies, **restores** and expires archives; health check exit codes and JSON;
+- **bats** tests: backup creates, verifies, **restores** and expires archives, and dry run leaves the destination untouched; health check exit codes and JSON;
   user provisioning dry run and validation.
 - **pytest** for the log parser.
 - An **integration job** runs `install.sh` on an Ubuntu runner, verifies the unit files with
