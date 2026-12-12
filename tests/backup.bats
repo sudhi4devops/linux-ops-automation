@@ -48,3 +48,28 @@ setup() {
   run "$ROOT/bin/backup.sh" -s "/does/not/exist" -d "$DEST" -n unit
   [ "$status" -ne 0 ]
 }
+
+@test "--dry-run writes nothing and leaves the destination empty" {
+  mkdir -p "$DEST"
+  run "$ROOT/bin/backup.sh" -s "$SRC" -d "$DEST" -n unit --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"archive:     $DEST/unit-"*".tar.gz"* ]]
+  [[ "$output" == *"sources:     $SRC"* ]]
+  [ -z "$(ls -A "$DEST")" ]
+}
+
+@test "--dry-run does not create a missing destination" {
+  run "$ROOT/bin/backup.sh" -s "$SRC" -d "$DEST" -n unit -N
+  [ "$status" -eq 0 ]
+  [ ! -e "$DEST" ]
+}
+
+@test "--dry-run lists expired backups but does not delete them" {
+  mkdir -p "$DEST"
+  touch -d "30 days ago" "$DEST/unit-old.tar.gz"
+  run "$ROOT/bin/backup.sh" -s "$SRC" -d "$DEST" -n unit -r 7 --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"$DEST/unit-old.tar.gz"* ]]
+  [ -e "$DEST/unit-old.tar.gz" ]
+  [ "$(ls -A "$DEST")" = "unit-old.tar.gz" ]
+}

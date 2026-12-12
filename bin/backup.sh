@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compressed, checksummed backups with retention and optional off-site copy to Azure Blob.
-# Usage: backup.sh -s "/etc /var/www" -d /backup [-r 14] [-n name]
+# Usage: backup.sh -s "/etc /var/www" -d /backup [-r 14] [-n name] [-N|--dry-run]
+#        -N / --dry-run: show sources, archive name and retention deletions; write nothing
 set -euo pipefail
 export SCRIPT_NAME=backup
 # shellcheck source=lib/common.sh
@@ -11,21 +12,35 @@ SOURCES="${BACKUP_SOURCES:-/etc}"
 DEST="${BACKUP_DEST:-/backup}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 NAME="${BACKUP_NAME:-$(hostname -s)}"
+DRY_RUN=0
 
-usage() { sed -n '2,3p' "$0"; exit 2; }
-while getopts ":s:d:r:n:h" opt; do
+usage() { sed -n '2,4p' "$0"; exit 2; }
+# getopts has no long options: map --dry-run to -N
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) args+=("-N") ;;
+    --help) args+=("-h") ;;
+    *) args+=("$arg") ;;
+  esac
+done
+set -- "${args[@]+"${args[@]}"}"
+while getopts ":s:d:r:n:Nh" opt; do
   case "$opt" in
     s) SOURCES="$OPTARG" ;;
     d) DEST="$OPTARG" ;;
     r) RETENTION_DAYS="$OPTARG" ;;
     n) NAME="$OPTARG" ;;
+    N) DRY_RUN=1 ;;
     *) usage ;;
   esac
 done
 
 [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || die "retention must be a number of days"
-acquire_lock "backup-${NAME}"
-mkdir -p "$DEST"
+if (( ! DRY_RUN )); then
+  acquire_lock "backup-${NAME}"
+  mkdir -p "$DEST"
+fi
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 archive="${DEST}/${NAME}-${stamp}.tar.gz"
@@ -39,6 +54,25 @@ for src in "${requested[@]}"; do
   fi
 done
 (( ${#src_array[@]} > 0 )) || die "none of the backup sources exist: $SOURCES"
+
+if (( DRY_RUN )); then
+  info "dry run: nothing will be written or deleted"
+  echo "sources:     ${src_array[*]/#//}"
+  echo "destination: ${DEST}"
+  echo "archive:     ${archive}"
+  echo "retention:   files older than ${RETENTION_DAYS} days would be deleted:"
+  if [[ -d "$DEST" ]]; then
+    expired=$(find "$DEST" -maxdepth 1 -name "${NAME}-*.tar.gz*" -mtime +"$RETENTION_DAYS" -print | sort)
+  else
+    expired=""
+  fi
+  if [[ -n "$expired" ]]; then
+    while IFS= read -r f; do echo "  $f"; done <<<"$expired"
+  else
+    echo "  (none)"
+  fi
+  exit 0
+fi
 
 info "backing up ${SOURCES} to ${archive}"
 tar --create --gzip --file "$archive" -C / --warning=no-file-changed "${src_array[@]}" \
